@@ -54,3 +54,24 @@ export const generateSlug = (text: string): string =>
 
 export const getParam = (value: string | string[] | undefined): string =>
   Array.isArray(value) ? value[0] : value ?? '';
+
+export const escapeRegex = (str: string): string =>
+  str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const getISTDateString = (date: Date = new Date()): string => {
+  const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().slice(0, 10);
+};
+
+export const sanitizeExternalUrl = (url?: string): string => {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+};

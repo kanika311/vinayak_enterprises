@@ -25,7 +25,56 @@ export const PERMISSIONS = {
   ANALYTICS: 'analytics:read',
   SETTINGS: 'settings:manage',
   USERS: 'users:manage',
+  EMPLOYEES: 'employees:manage',
+  TASKS: 'tasks:manage',
 } as const;
+
+export const EMPLOYEE_MODULES = [
+  'dashboard',
+  'tasks',
+  'leads',
+  'orders',
+  'customers',
+  'products',
+  'productsCreate',
+  'productsEdit',
+  'productsDelete',
+  'blogs',
+  'blogsCreate',
+  'blogsEdit',
+  'blogsDelete',
+  'inquiries',
+  'rfqs',
+  'catalogues',
+  'payments',
+  'shareTasks',
+  'auditLogs',
+  'settings',
+] as const;
+
+export type EmployeeModuleType = (typeof EMPLOYEE_MODULES)[number];
+
+export const DEFAULT_EMPLOYEE_PERMISSIONS: EmployeeModuleType[] = [
+  'dashboard',
+  'tasks',
+  'leads',
+  'inquiries',
+  'customers',
+  'products',
+  'shareTasks',
+];
+
+export const TASK_ROW_STATUSES = [
+  'New Lead',
+  'Contacted',
+  'Interested',
+  'Follow-up Required',
+  'No Response',
+  'Paid / Converted',
+  'Closed',
+] as const;
+
+export type TaskRowStatusType = (typeof TASK_ROW_STATUSES)[number];
 
 export const ROLE_PERMISSIONS: Record<RoleType, string[]> = {
   [ROLES.SUPER_ADMIN]: Object.values(PERMISSIONS),

@@ -35,4 +35,4 @@ const testimonialSchema = new Schema<ITestimonial>(
   { timestamps: true }
 );
 
-export default mongoose.model<ITestimonial>('Testimonial', testimonialSchema);
+export default (mongoose.models.Testimonial as mongoose.Model<ITestimonial>) || mongoose.model<ITestimonial>('Testimonial', testimonialSchema);

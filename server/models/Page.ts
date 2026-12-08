@@ -35,4 +35,4 @@ const pageSchema = new Schema<IPage>(
   { timestamps: true }
 );
 
-export default mongoose.model<IPage>('Page', pageSchema);
+export default (mongoose.models.Page as mongoose.Model<IPage>) || mongoose.model<IPage>('Page', pageSchema);

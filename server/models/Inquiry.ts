@@ -37,4 +37,4 @@ const inquirySchema = new Schema<IInquiry>(
   { timestamps: true }
 );
 
-export default mongoose.model<IInquiry>('Inquiry', inquirySchema);
+export default (mongoose.models.Inquiry as mongoose.Model<IInquiry>) || mongoose.model<IInquiry>('Inquiry', inquirySchema);

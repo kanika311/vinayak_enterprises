@@ -25,4 +25,4 @@ const bannerSchema = new Schema<IBanner>(
 
 bannerSchema.index({ placement: 1, isActive: 1, order: 1 });
 
-export default mongoose.model<IBanner>('Banner', bannerSchema);
+export default (mongoose.models.Banner as mongoose.Model<IBanner>) || mongoose.model<IBanner>('Banner', bannerSchema);

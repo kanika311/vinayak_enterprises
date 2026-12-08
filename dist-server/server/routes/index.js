@@ -43,6 +43,8 @@ const validators_1 = require("../validators");
 const authCtrl = __importStar(require("../controllers/authController"));
 const productCtrl = __importStar(require("../controllers/productController"));
 const moduleCtrl = __importStar(require("../controllers/moduleController"));
+const empAdminCtrl = __importStar(require("../controllers/employeeAdminController"));
+const empPortalCtrl = __importStar(require("../controllers/employeePortalController"));
 const router = (0, express_1.Router)();
 // Auth
 router.post('/auth/login', rateLimiter_1.authLimiter, validators_1.loginValidation, validate_1.validate, authCtrl.login);
@@ -152,4 +154,59 @@ router.get('/robots.txt', moduleCtrl.getRobotsTxt);
 // Analytics
 router.post('/analytics/track', moduleCtrl.trackEvent);
 router.get('/analytics', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.ANALYTICS), moduleCtrl.getAnalytics);
+// ============================================================================
+// ADMIN — EMPLOYEE MANAGEMENT & BULK TASK ASSIGNMENT
+// ============================================================================
+router.get('/admin/employees/leaderboard', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.getLeaderboard);
+router.get('/admin/employees', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.listEmployees);
+router.post('/admin/employees', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.createEmployee);
+router.get('/admin/employees/:id', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.getEmployee);
+router.put('/admin/employees/:id', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.updateEmployee);
+router.delete('/admin/employees/:id', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.deleteEmployee);
+router.put('/admin/employees/:id/permissions', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.updatePermissions);
+router.get('/admin/employees/:id/sessions', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.getEmployeeSessions);
+router.post('/admin/employees/:id/force-logout', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.forceLogoutEmployee);
+// Admin Tasks & Sheet Upload
+router.get('/admin/tasks', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.listTaskBatches);
+router.post('/admin/tasks/written', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.assignWrittenTask);
+router.post('/admin/tasks/sheet', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), upload_1.sheetUpload.single('file'), empAdminCtrl.assignSheetTask);
+router.get('/admin/tasks/:batchId/rows', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.getTaskBatchRows);
+router.get('/admin/tasks/:batchId/export', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.exportTaskBatch);
+router.post('/admin/tasks/:batchId/reopen', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.reopenTaskBatch);
+router.delete('/admin/tasks/:batchId', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.TASKS, constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.deleteTaskBatch);
+// Admin Alerts & Audit Logs
+router.post('/admin/employee-alerts', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.sendAlert);
+router.get('/admin/employee-alerts', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES), empAdminCtrl.listAlerts);
+router.get('/admin/audit-logs', auth_1.protect, (0, auth_1.authorize)(constants_1.PERMISSIONS.EMPLOYEES, constants_1.PERMISSIONS.DASHBOARD), empAdminCtrl.getAuditLogs);
+// ============================================================================
+// EMPLOYEE PORTAL — AUTH, SESSION, DASHBOARD, TASKS CRM & PERMITTED MODULES
+// ============================================================================
+router.post('/employee/auth/login', rateLimiter_1.authLimiter, validators_1.loginValidation, validate_1.validate, empPortalCtrl.login);
+router.get('/employee/auth/me', auth_1.protectEmployee, empPortalCtrl.getMe);
+router.post('/employee/auth/logout', auth_1.protectEmployee, empPortalCtrl.logout);
+router.post('/employee/session/ping', auth_1.protectEmployee, empPortalCtrl.ping);
+router.post('/employee/session/break', auth_1.protectEmployee, empPortalCtrl.toggleBreak);
+router.get('/employee/dashboard', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('dashboard'), empPortalCtrl.getDashboard);
+// Employee Tasks CRM
+router.get('/employee/tasks/batches', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.getBatches);
+router.get('/employee/tasks/batches/:batchId/rows', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.getBatchRows);
+router.post('/employee/tasks/batches/:batchId/resync', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.resyncColumns);
+router.post('/employee/tasks/batches/:batchId/submit', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.submitBatch);
+router.get('/employee/tasks/rows/:rowId', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.getTaskRow);
+router.put('/employee/tasks/rows/:rowId', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.updateTaskRow);
+router.post('/employee/tasks/rows/:rowId/convert', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.convertTaskRow);
+router.post('/employee/tasks/bulk-contacted', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks'), empPortalCtrl.bulkMarkContacted);
+router.post('/employee/tasks/transfer', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks', 'shareTasks'), empPortalCtrl.bulkTransferLeads);
+router.get('/employee/co-employees', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('tasks', 'shareTasks'), empPortalCtrl.getCoEmployees);
+// Employee Alerts
+router.get('/employee/alerts', auth_1.protectEmployee, empPortalCtrl.getAlerts);
+router.post('/employee/alerts/:alertId/ack', auth_1.protectEmployee, empPortalCtrl.acknowledgeAlert);
+// Employee Permitted CRM Modules
+router.get('/employee/leads', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('leads'), empPortalCtrl.getLeads);
+router.get('/employee/customers', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('customers', 'orders'), empPortalCtrl.getCustomers);
+router.get('/employee/inquiries', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('inquiries'), empPortalCtrl.getInquiries);
+router.get('/employee/products', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('products'), empPortalCtrl.getProducts);
+router.get('/employee/rfqs', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('rfqs', 'orders'), empPortalCtrl.getRFQs);
+router.get('/employee/catalogues', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('catalogues'), empPortalCtrl.getCatalogues);
+router.get('/employee/audit-logs', auth_1.protectEmployee, (0, auth_1.authorizeEmployee)('auditLogs'), empPortalCtrl.getMyAuditLogs);
 exports.default = router;

@@ -69,4 +69,4 @@ const leadSchema = new Schema<ILead>(
   { timestamps: true }
 );
 
-export default mongoose.model<ILead>('Lead', leadSchema);
+export default (mongoose.models.Lead as mongoose.Model<ILead>) || mongoose.model<ILead>('Lead', leadSchema);

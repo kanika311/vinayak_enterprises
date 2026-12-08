@@ -1,10 +1,11 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import crypto from 'crypto';
 import Admin from '../models/Admin';
-import { ROLE_PERMISSIONS, ROLES } from '../constants';
+import { PERMISSIONS, ROLE_PERMISSIONS, ROLES } from '../constants';
 import { AppError } from '../utils/helpers';
 import { sendEmail, isEmailConfigured } from '../config/email';
 import { getClientUrl } from '../utils/clientUrl';
+import { logAudit } from './auditService';
 
 export const generateToken = (admin: {
   _id: string;
@@ -39,6 +40,9 @@ export const loginAdmin = async (email: string, password: string) => {
   }
   if (!admin.isActive) throw new AppError('Account is deactivated', 401);
 
+  if (admin.role === ROLES.SUPER_ADMIN) {
+    admin.permissions = ROLE_PERMISSIONS[ROLES.SUPER_ADMIN];
+  }
   admin.lastLogin = new Date();
   await admin.save();
 
@@ -124,18 +128,168 @@ export const resetPassword = async (token: string, password: string) => {
   return { message: 'Password reset successful' };
 };
 
-export const createAdmin = async (data: {
-  name: string;
-  email: string;
-  password: string;
-  role: string;
-}) => {
-  const existing = await Admin.findOne({ email: data.email });
+export const createAdmin = async (
+  data: {
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    permissions?: string[];
+  },
+  actor?: { id: string; name?: string; email: string }
+) => {
+  const existing = await Admin.findOne({ email: data.email.toLowerCase().trim() });
   if (existing) throw new AppError('Email already registered', 400);
 
   const role = data.role as keyof typeof ROLE_PERMISSIONS;
-  const permissions = ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS[ROLES.ADMIN];
+  const allowedValues = Object.values(PERMISSIONS) as string[];
+  const permissions =
+    Array.isArray(data.permissions) && data.permissions.length > 0
+      ? data.permissions.filter((p) => allowedValues.includes(p))
+      : ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS[ROLES.ADMIN];
 
-  const admin = await Admin.create({ ...data, permissions });
-  return admin;
+  const admin = await Admin.create({
+    name: data.name.trim(),
+    email: data.email.toLowerCase().trim(),
+    password: data.password,
+    role: role || ROLES.ADMIN,
+    permissions,
+    isActive: true,
+  });
+
+  if (actor) {
+    await logAudit({
+      actorId: actor.id,
+      actorName: actor.name || actor.email,
+      actorRole: 'ADMIN',
+      action: 'ADMIN_CREATED',
+      targetType: 'Admin',
+      targetId: String(admin._id),
+      details: { email: admin.email, role: admin.role },
+    });
+  }
+
+  const obj = admin.toObject();
+  delete (obj as { password?: string }).password;
+  return obj;
+};
+
+export const updateAdmin = async (
+  id: string,
+  data: {
+    name?: string;
+    email?: string;
+    password?: string;
+    role?: string;
+    permissions?: string[];
+    isActive?: boolean;
+  },
+  actor: { id: string; name?: string; email: string }
+) => {
+  const admin = await Admin.findById(id).select('+password');
+  if (!admin) throw new AppError('Admin user not found', 404);
+
+  if (data.email && data.email.toLowerCase().trim() !== admin.email) {
+    const dup = await Admin.findOne({ email: data.email.toLowerCase().trim(), _id: { $ne: id } });
+    if (dup) throw new AppError('Email already in use by another admin', 400);
+    admin.email = data.email.toLowerCase().trim();
+  }
+
+  if (data.name !== undefined) admin.name = data.name.trim();
+  if (data.role && Object.values(ROLES).includes(data.role as (typeof ROLES)[keyof typeof ROLES])) {
+    admin.role = data.role as (typeof ROLES)[keyof typeof ROLES];
+  }
+  if (Array.isArray(data.permissions)) {
+    const allowedValues = Object.values(PERMISSIONS) as string[];
+    admin.permissions = data.permissions.filter((p) => allowedValues.includes(p));
+  }
+  if (data.isActive !== undefined) {
+    if (id === actor.id && data.isActive === false) {
+      throw new AppError('You cannot deactivate your own account', 400);
+    }
+    admin.isActive = Boolean(data.isActive);
+  }
+  if (data.password && data.password.trim().length > 0) {
+    if (data.password.trim().length < 6) {
+      throw new AppError('Password must be at least 6 characters', 400);
+    }
+    admin.password = data.password.trim();
+  }
+
+  await admin.save();
+
+  await logAudit({
+    actorId: actor.id,
+    actorName: actor.name || actor.email,
+    actorRole: 'ADMIN',
+    action: 'ADMIN_UPDATED',
+    targetType: 'Admin',
+    targetId: String(admin._id),
+    details: { email: admin.email, role: admin.role, isActive: admin.isActive },
+  });
+
+  const obj = admin.toObject();
+  delete (obj as { password?: string }).password;
+  return obj;
+};
+
+export const deleteAdmin = async (
+  id: string,
+  actor: { id: string; name?: string; email: string }
+) => {
+  if (id === actor.id) {
+    throw new AppError('You cannot delete your own currently logged-in account', 400);
+  }
+  const admin = await Admin.findById(id);
+  if (!admin) throw new AppError('Admin user not found', 404);
+
+  if (admin.role === ROLES.SUPER_ADMIN) {
+    const superCount = await Admin.countDocuments({ role: ROLES.SUPER_ADMIN, isActive: true });
+    if (superCount <= 1) {
+      throw new AppError('Cannot delete the last active Super Admin', 400);
+    }
+  }
+
+  await Admin.findByIdAndDelete(id);
+
+  await logAudit({
+    actorId: actor.id,
+    actorName: actor.name || actor.email,
+    actorRole: 'ADMIN',
+    action: 'ADMIN_DELETED',
+    targetType: 'Admin',
+    targetId: id,
+    details: { email: admin.email, name: admin.name },
+  });
+
+  return { deleted: true };
+};
+
+export const changeOwnPassword = async (
+  actorId: string,
+  currentPassword: string,
+  newPassword: string
+) => {
+  if (!currentPassword || !newPassword || newPassword.trim().length < 6) {
+    throw new AppError('Current password and a new password (min 6 chars) are required', 400);
+  }
+  const admin = await Admin.findById(actorId).select('+password');
+  if (!admin) throw new AppError('Admin not found', 404);
+
+  const isMatch = await admin.comparePassword(currentPassword);
+  if (!isMatch) throw new AppError('Current password is incorrect', 400);
+
+  admin.password = newPassword.trim();
+  await admin.save();
+
+  await logAudit({
+    actorId: String(admin._id),
+    actorName: admin.name,
+    actorRole: 'ADMIN',
+    action: 'ADMIN_PASSWORD_CHANGED',
+    targetType: 'Admin',
+    targetId: String(admin._id),
+  });
+
+  return { updated: true };
 };

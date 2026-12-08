@@ -46,4 +46,4 @@ adminSchema.methods.comparePassword = async function (candidatePassword: string)
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-export default mongoose.model<IAdmin>('Admin', adminSchema);
+export default (mongoose.models.Admin as mongoose.Model<IAdmin>) || mongoose.model<IAdmin>('Admin', adminSchema);

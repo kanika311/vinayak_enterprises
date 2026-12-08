@@ -33,7 +33,7 @@ export const getMe = asyncHandler(async (req: AuthRequest, res: Response) => {
 });
 
 export const createAdmin = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const admin = await authService.createAdmin(req.body);
+  const admin = await authService.createAdmin(req.body, req.user);
   sendResponse(res, 201, admin, 'Admin created');
 });
 
@@ -43,8 +43,22 @@ export const getAdmins = asyncHandler(async (_req: AuthRequest, res: Response) =
 });
 
 export const updateAdmin = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const admin = await Admin.findByIdAndUpdate(getParam(req.params.id), req.body, { new: true }).select('-password');
-  sendResponse(res, 200, admin);
+  const admin = await authService.updateAdmin(getParam(req.params.id), req.body, req.user!);
+  sendResponse(res, 200, admin, 'Admin updated');
+});
+
+export const deleteAdmin = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const result = await authService.deleteAdmin(getParam(req.params.id), req.user!);
+  sendResponse(res, 200, result, 'Admin deleted');
+});
+
+export const changePassword = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const result = await authService.changeOwnPassword(
+    req.user!.id,
+    req.body.currentPassword,
+    req.body.newPassword
+  );
+  sendResponse(res, 200, result, 'Password changed successfully');
 });
 
 export const getDashboard = asyncHandler(async (_req: AuthRequest, res: Response) => {

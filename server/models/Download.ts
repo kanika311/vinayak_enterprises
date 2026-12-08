@@ -29,4 +29,4 @@ const downloadSchema = new Schema<IDownload>(
   { timestamps: true }
 );
 
-export default mongoose.model<IDownload>('Download', downloadSchema);
+export default (mongoose.models.Download as mongoose.Model<IDownload>) || mongoose.model<IDownload>('Download', downloadSchema);

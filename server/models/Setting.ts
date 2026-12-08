@@ -15,4 +15,4 @@ const settingSchema = new Schema<ISetting>(
   { timestamps: true }
 );
 
-export default mongoose.model<ISetting>('Setting', settingSchema);
+export default (mongoose.models.Setting as mongoose.Model<ISetting>) || mongoose.model<ISetting>('Setting', settingSchema);

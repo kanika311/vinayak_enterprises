@@ -29,4 +29,4 @@ const catalogueSchema = new Schema<ICatalogue>(
   { timestamps: true }
 );
 
-export default mongoose.model<ICatalogue>('Catalogue', catalogueSchema);
+export default (mongoose.models.Catalogue as mongoose.Model<ICatalogue>) || mongoose.model<ICatalogue>('Catalogue', catalogueSchema);

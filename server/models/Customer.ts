@@ -43,4 +43,4 @@ const customerSchema = new Schema<ICustomer>(
   { timestamps: true }
 );
 
-export default mongoose.model<ICustomer>('Customer', customerSchema);
+export default (mongoose.models.Customer as mongoose.Model<ICustomer>) || mongoose.model<ICustomer>('Customer', customerSchema);

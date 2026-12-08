@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getParam = exports.generateSlug = exports.buildSort = exports.getPagination = exports.sendResponse = exports.asyncHandler = exports.AppError = void 0;
+exports.sanitizeExternalUrl = exports.getISTDateString = exports.escapeRegex = exports.getParam = exports.generateSlug = exports.buildSort = exports.getPagination = exports.sendResponse = exports.asyncHandler = exports.AppError = void 0;
 class AppError extends Error {
     statusCode;
     isOperational;
@@ -46,3 +46,25 @@ const generateSlug = (text) => text
 exports.generateSlug = generateSlug;
 const getParam = (value) => Array.isArray(value) ? value[0] : value ?? '';
 exports.getParam = getParam;
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+exports.escapeRegex = escapeRegex;
+const getISTDateString = (date = new Date()) => {
+    const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+    return ist.toISOString().slice(0, 10);
+};
+exports.getISTDateString = getISTDateString;
+const sanitizeExternalUrl = (url) => {
+    if (!url)
+        return '';
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.toString();
+        }
+        return '';
+    }
+    catch {
+        return '';
+    }
+};
+exports.sanitizeExternalUrl = sanitizeExternalUrl;

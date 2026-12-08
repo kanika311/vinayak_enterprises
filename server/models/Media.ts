@@ -31,4 +31,4 @@ const mediaSchema = new Schema<IMedia>(
   { timestamps: true }
 );
 
-export default mongoose.model<IMedia>('Media', mediaSchema);
+export default (mongoose.models.Media as mongoose.Model<IMedia>) || mongoose.model<IMedia>('Media', mediaSchema);

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Package, FolderTree, Users, BookOpen,
   Settings, LogOut, Menu, X, ClipboardList, Star, Video, PlaySquare, FileText,
+  UserCheck, FileSpreadsheet, ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -50,8 +51,16 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
+    title: 'Team & CRM',
+    items: [
+      { href: `${ADMIN_BASE}/employees`, label: 'Employees', icon: UserCheck, description: 'Manage employees, permissions, sessions & alerts' },
+      { href: `${ADMIN_BASE}/tasks`, label: 'Task Sheets', icon: FileSpreadsheet, description: 'Assign written tasks & Excel/CSV lead sheets' },
+    ],
+  },
+  {
     title: 'Settings',
     items: [
+      { href: `${ADMIN_BASE}/users`, label: 'Admin Users & Roles', icon: ShieldCheck, description: 'Manage admins, passwords & module permissions' },
       { href: `${ADMIN_BASE}/settings`, label: 'Settings', icon: Settings, description: 'Site & company settings' },
     ],
   },

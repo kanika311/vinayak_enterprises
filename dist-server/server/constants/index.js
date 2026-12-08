@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CUSTOMER_TYPES = exports.PRODUCT_STATUSES = exports.LEAD_STATUSES = exports.LEAD_SOURCES = exports.ROLE_PERMISSIONS = exports.PERMISSIONS = exports.ROLES = void 0;
+exports.CUSTOMER_TYPES = exports.PRODUCT_STATUSES = exports.LEAD_STATUSES = exports.LEAD_SOURCES = exports.ROLE_PERMISSIONS = exports.TASK_ROW_STATUSES = exports.DEFAULT_EMPLOYEE_PERMISSIONS = exports.EMPLOYEE_MODULES = exports.PERMISSIONS = exports.ROLES = void 0;
 exports.ROLES = {
     SUPER_ADMIN: 'super_admin',
     ADMIN: 'admin',
@@ -25,7 +25,42 @@ exports.PERMISSIONS = {
     ANALYTICS: 'analytics:read',
     SETTINGS: 'settings:manage',
     USERS: 'users:manage',
+    EMPLOYEES: 'employees:manage',
+    TASKS: 'tasks:manage',
 };
+exports.EMPLOYEE_MODULES = [
+    'dashboard',
+    'tasks',
+    'leads',
+    'orders',
+    'customers',
+    'products',
+    'inquiries',
+    'rfqs',
+    'catalogues',
+    'payments',
+    'shareTasks',
+    'auditLogs',
+    'settings',
+];
+exports.DEFAULT_EMPLOYEE_PERMISSIONS = [
+    'dashboard',
+    'tasks',
+    'leads',
+    'inquiries',
+    'customers',
+    'products',
+    'shareTasks',
+];
+exports.TASK_ROW_STATUSES = [
+    'New Lead',
+    'Contacted',
+    'Interested',
+    'Follow-up Required',
+    'No Response',
+    'Paid / Converted',
+    'Closed',
+];
 exports.ROLE_PERMISSIONS = {
     [exports.ROLES.SUPER_ADMIN]: Object.values(exports.PERMISSIONS),
     [exports.ROLES.ADMIN]: Object.values(exports.PERMISSIONS).filter((p) => p !== exports.PERMISSIONS.USERS),

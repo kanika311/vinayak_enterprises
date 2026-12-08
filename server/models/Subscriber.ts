@@ -17,4 +17,4 @@ const subscriberSchema = new Schema<ISubscriber>(
   { timestamps: true }
 );
 
-export default mongoose.model<ISubscriber>('Subscriber', subscriberSchema);
+export default (mongoose.models.Subscriber as mongoose.Model<ISubscriber>) || mongoose.model<ISubscriber>('Subscriber', subscriberSchema);

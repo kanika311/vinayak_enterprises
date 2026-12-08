@@ -40,4 +40,4 @@ const showcaseVideoSchema = new Schema<IShowcaseVideo>(
 showcaseVideoSchema.index({ isActive: 1, order: 1, createdAt: -1 });
 showcaseVideoSchema.index({ category: 1, isActive: 1 });
 
-export default mongoose.model<IShowcaseVideo>('ShowcaseVideo', showcaseVideoSchema);
+export default (mongoose.models.ShowcaseVideo as mongoose.Model<IShowcaseVideo>) || mongoose.model<IShowcaseVideo>('ShowcaseVideo', showcaseVideoSchema);

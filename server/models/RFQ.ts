@@ -39,4 +39,4 @@ const rfqSchema = new Schema<IRFQ>(
   { timestamps: true }
 );
 
-export default mongoose.model<IRFQ>('RFQ', rfqSchema);
+export default (mongoose.models.RFQ as mongoose.Model<IRFQ>) || mongoose.model<IRFQ>('RFQ', rfqSchema);

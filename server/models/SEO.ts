@@ -37,4 +37,4 @@ const seoSchema = new Schema<ISEO>(
   { timestamps: true }
 );
 
-export default mongoose.model<ISEO>('SEO', seoSchema);
+export default (mongoose.models.SEO as mongoose.Model<ISEO>) || mongoose.model<ISEO>('SEO', seoSchema);
