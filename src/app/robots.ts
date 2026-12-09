@@ -7,6 +7,8 @@ export default function robots(): MetadataRoute.Robots {
     '/console/*',
     '/admin/',
     '/admin/*',
+    '/employee/',
+    '/employee/*',
     '/api/',
     '/api/*',
     '/_next/',
