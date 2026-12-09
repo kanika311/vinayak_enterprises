@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   MessageCircle, Send, ExternalLink, RotateCcw, CheckCircle2, AlertTriangle, X,
-  Download, Copy, Users,
+  Download, Copy, Users, FileText,
 } from 'lucide-react';
+import { empGet } from '@/lib/employee-api';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
@@ -81,6 +83,12 @@ export function EmployeeWhatsAppModal({
   const [queueIndex, setQueueIndex] = useState(0);
   const [copiedInfo, setCopiedInfo] = useState('');
   const [statusMap, setStatusMap] = useState<Record<string, 'pending' | 'sent' | 'blocked' | 'invalid'>>({});
+
+  const { data: catalogues = [] } = useQuery({
+    queryKey: ['employee-catalogues'],
+    queryFn: () => empGet<{ _id: string; title: string; file?: { url: string } }[]>('/employee/catalogues'),
+    enabled: open,
+  });
 
   useEffect(() => {
     if (open) {
@@ -280,6 +288,29 @@ export function EmployeeWhatsAppModal({
             }}
             placeholder="Write your custom WhatsApp message or leave blank..."
           />
+          {catalogues.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                <FileText className="h-3 w-3 text-sky-600" /> Insert Catalogue / Price PDF:
+              </span>
+              {catalogues.map((cat) => (
+                <button
+                  key={cat._id}
+                  type="button"
+                  onClick={() => {
+                    if (!cat.file?.url) return;
+                    const addition = `\n📄 ${cat.title}: ${cat.file.url}`;
+                    const next = `${message.trim()}${addition}`;
+                    setMessage(next);
+                    savePrefs(next, directOpen);
+                  }}
+                  className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold"
+                >
+                  + {cat.title}
+                </button>
+              ))}
+            </div>
+          )}
           {previewLead && (
             <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-slate-700">
               <span className="font-bold text-emerald-800">Preview ({previewLead.name}):</span>{' '}

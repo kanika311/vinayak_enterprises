@@ -3,6 +3,7 @@ import { AuthRequest } from '../middleware/auth';
 import { asyncHandler, sendResponse, getParam } from '../utils/helpers';
 import * as empService from '../services/employeePortalService';
 import * as auditService from '../services/auditService';
+import * as catalogueService from '../services/catalogueService';
 import Employee from '../models/Employee';
 
 export const login = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -104,6 +105,15 @@ export const convertTaskRow = asyncHandler(async (req: AuthRequest, res: Respons
   sendResponse(res, 200, data, 'Lead converted successfully');
 });
 
+export const unconvertTaskRow = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = await empService.unconvertTaskRow(
+    req.employee!.id,
+    req.employee!.name,
+    getParam(req.params.rowId)
+  );
+  sendResponse(res, 200, data, 'Lead conversion reverted');
+});
+
 export const bulkMarkContacted = asyncHandler(async (req: AuthRequest, res: Response) => {
   const data = await empService.bulkMarkContacted(
     req.employee!.id,
@@ -162,6 +172,34 @@ export const getCustomers = asyncHandler(async (req: AuthRequest, res: Response)
     req.query.search as string | undefined
   );
   sendResponse(res, 200, data);
+});
+
+export const createCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = await empService.createEmployeeCustomer(
+    req.employee!.id,
+    req.employee!.name,
+    req.body
+  );
+  sendResponse(res, 201, data, 'Customer created');
+});
+
+export const updateCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = await empService.updateEmployeeCustomer(
+    req.employee!.id,
+    req.employee!.name,
+    getParam(req.params.id),
+    req.body
+  );
+  sendResponse(res, 200, data, 'Customer updated');
+});
+
+export const deleteCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = await empService.deleteEmployeeCustomer(
+    req.employee!.id,
+    req.employee!.name,
+    getParam(req.params.id)
+  );
+  sendResponse(res, 200, data, 'Customer deleted');
 });
 
 export const getInquiries = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -263,6 +301,29 @@ export const getRFQs = asyncHandler(async (req: AuthRequest, res: Response) => {
 export const getCatalogues = asyncHandler(async (_req: AuthRequest, res: Response) => {
   const data = await empService.getEmployeePermittedCatalogues();
   sendResponse(res, 200, data);
+});
+
+export const uploadCatalogue = asyncHandler(async (req: AuthRequest, res: Response) => {
+  if (!req.file) {
+    return sendResponse(res, 400, null, 'PDF file is required');
+  }
+  const catalogue = await catalogueService.uploadCatalogue(req.file, req.body?.title);
+  sendResponse(res, 201, catalogue, 'Catalogue / Pricing PDF uploaded');
+});
+
+export const sendLeadEmail = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = await empService.sendEmployeeLeadEmail(
+    req.employee!.id,
+    req.employee!.name,
+    req.employee!.email,
+    req.body
+  );
+  sendResponse(
+    res,
+    200,
+    data,
+    data.sentViaSmtp ? 'Email sent with attachments' : 'Mailto link generated'
+  );
 });
 
 export const getMyAuditLogs = asyncHandler(async (req: AuthRequest, res: Response) => {

@@ -36,9 +36,11 @@ function createTransporter() {
 
 export const sendEmail = async (options: {
   to: string | string[];
+  replyTo?: string;
   subject: string;
   html: string;
   text?: string;
+  attachments?: { filename: string; path: string }[];
 }) => {
   if (!isEmailConfigured()) {
     throw new Error('SMTP is not configured. Set SMTP_USER and SMTP_PASS in server environment variables.');
@@ -48,10 +50,12 @@ export const sendEmail = async (options: {
 
   await transporter.sendMail({
     from: process.env.EMAIL_FROM || process.env.SMTP_USER,
+    replyTo: options.replyTo,
     to: options.to,
     subject: options.subject,
     html: options.html,
     text: options.text,
+    attachments: options.attachments,
   });
 };
 

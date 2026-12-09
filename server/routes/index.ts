@@ -197,6 +197,7 @@ router.post('/employee/tasks/batches/:batchId/submit', protectEmployee, authoriz
 router.get('/employee/tasks/rows/:rowId', protectEmployee, authorizeEmployee('tasks'), empPortalCtrl.getTaskRow);
 router.put('/employee/tasks/rows/:rowId', protectEmployee, authorizeEmployee('tasks'), empPortalCtrl.updateTaskRow);
 router.post('/employee/tasks/rows/:rowId/convert', protectEmployee, authorizeEmployee('tasks'), empPortalCtrl.convertTaskRow);
+router.post('/employee/tasks/rows/:rowId/unconvert', protectEmployee, authorizeEmployee('tasks'), empPortalCtrl.unconvertTaskRow);
 router.post('/employee/tasks/bulk-contacted', protectEmployee, authorizeEmployee('tasks'), empPortalCtrl.bulkMarkContacted);
 router.post('/employee/tasks/transfer', protectEmployee, authorizeEmployee('tasks', 'shareTasks'), empPortalCtrl.bulkTransferLeads);
 router.get('/employee/co-employees', protectEmployee, authorizeEmployee('tasks', 'shareTasks'), empPortalCtrl.getCoEmployees);
@@ -208,6 +209,9 @@ router.post('/employee/alerts/:alertId/ack', protectEmployee, empPortalCtrl.ackn
 // Employee Permitted CRM Modules
 router.get('/employee/leads', protectEmployee, authorizeEmployee('leads'), empPortalCtrl.getLeads);
 router.get('/employee/customers', protectEmployee, authorizeEmployee('customers', 'orders'), empPortalCtrl.getCustomers);
+router.post('/employee/customers', protectEmployee, authorizeEmployee('customers', 'orders'), empPortalCtrl.createCustomer);
+router.put('/employee/customers/:id', protectEmployee, authorizeEmployee('customers', 'orders'), empPortalCtrl.updateCustomer);
+router.delete('/employee/customers/:id', protectEmployee, authorizeEmployee('customers', 'orders'), empPortalCtrl.deleteCustomer);
 router.get('/employee/inquiries', protectEmployee, authorizeEmployee('inquiries'), empPortalCtrl.getInquiries);
 router.get('/employee/products', protectEmployee, authorizeEmployee('products', 'productsCreate', 'productsEdit', 'productsDelete'), empPortalCtrl.getProducts);
 router.get('/employee/categories', protectEmployee, authorizeEmployee('products', 'productsCreate', 'productsEdit'), empPortalCtrl.getCategories);
@@ -219,7 +223,9 @@ router.post('/employee/blogs', protectEmployee, authorizeEmployee('blogsCreate')
 router.put('/employee/blogs/:id', protectEmployee, authorizeEmployee('blogsEdit'), empPortalCtrl.updateBlog);
 router.delete('/employee/blogs/:id', protectEmployee, authorizeEmployee('blogsDelete'), empPortalCtrl.deleteBlog);
 router.get('/employee/rfqs', protectEmployee, authorizeEmployee('rfqs', 'orders'), empPortalCtrl.getRFQs);
-router.get('/employee/catalogues', protectEmployee, authorizeEmployee('catalogues'), empPortalCtrl.getCatalogues);
+router.get('/employee/catalogues', protectEmployee, authorizeEmployee('catalogues', 'tasks'), empPortalCtrl.getCatalogues);
+router.post('/employee/catalogues/upload', protectEmployee, authorizeEmployee('catalogues', 'tasks'), upload.single('file'), empPortalCtrl.uploadCatalogue);
+router.post('/employee/tasks/send-email', protectEmployee, authorizeEmployee('tasks'), empPortalCtrl.sendLeadEmail);
 router.get('/employee/audit-logs', protectEmployee, authorizeEmployee('auditLogs'), empPortalCtrl.getMyAuditLogs);
 
 export default router;

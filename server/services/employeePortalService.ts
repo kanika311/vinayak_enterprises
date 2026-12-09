@@ -13,9 +13,10 @@ import RFQ from '../models/RFQ';
 import Catalogue from '../models/Catalogue';
 import Category from '../models/Category';
 import Blog from '../models/Blog';
-import { AppError, escapeRegex, generateSlug, getISTDateString } from '../utils/helpers';
+import { AppError, escapeRegex, generateSlug, getISTDateString, sanitizeExternalUrl } from '../utils/helpers';
 import { TASK_ROW_STATUSES } from '../constants';
 import { logAudit } from './auditService';
+import { isEmailConfigured, sendEmail } from '../config/email';
 
 export const loginEmployee = async (
   email: string,
@@ -711,6 +712,62 @@ export const convertTaskRow = async (
   return row;
 };
 
+export const unconvertTaskRow = async (
+  employeeId: string,
+  employeeName: string,
+  rowId: string
+) => {
+  const row = await TaskRow.findOne({ _id: rowId, assignedTo: employeeId });
+  if (!row) throw new AppError('Task lead row not found', 404);
+  if (!row.convertedTo?.module) {
+    throw new AppError('This lead is not converted', 400);
+  }
+
+  const batch = await TaskBatch.findById(row.batch);
+  if (batch?.status === 'submitted') {
+    throw new AppError('This batch is submitted and locked. Ask Admin to reopen it.', 403);
+  }
+
+  const prevModule = row.convertedTo.module;
+  const prevRecordId = row.convertedTo.recordId;
+
+  if (prevRecordId) {
+    if (prevModule.includes('Inquiries')) {
+      await Inquiry.findByIdAndDelete(prevRecordId).catch(() => {});
+    } else {
+      await Customer.findByIdAndDelete(prevRecordId).catch(() => {});
+    }
+  }
+
+  row.convertedTo = undefined;
+  row.status = 'Contacted';
+  row.isCompleted = false;
+  row.completedAt = undefined;
+  row.latestRemark = `Conversion reverted from ${prevModule}`;
+  row.remarks.push({
+    text: `Conversion reverted from ${prevModule} back to active lead`,
+    byId: employeeId,
+    byName: employeeName,
+    byRole: 'EMPLOYEE',
+    at: new Date(),
+  });
+
+  await row.save();
+  await syncBatchCounts(row.batch);
+
+  await logAudit({
+    actorId: employeeId,
+    actorName: employeeName,
+    actorRole: 'EMPLOYEE',
+    action: 'LEAD_UNCONVERTED',
+    targetType: 'TaskRow',
+    targetId: String(row._id),
+    details: { prevModule, prevRecordId, leadName: row.name },
+  });
+
+  return row;
+};
+
 export const bulkMarkContacted = async (
   employeeId: string,
   employeeName: string,
@@ -948,6 +1005,112 @@ export const getEmployeePermittedCustomers = async (page = 1, limit = 25, search
     Customer.countDocuments(filter),
   ]);
   return { customers, total, page, limit, pages: Math.ceil(total / limit) || 1 };
+};
+
+export const createEmployeeCustomer = async (
+  employeeId: string,
+  employeeName: string,
+  data: {
+    name: string;
+    company: string;
+    email: string;
+    phone?: string;
+    type?: 'customer' | 'dealer' | 'distributor' | 'institution' | 'school' | 'college';
+    address?: { street?: string; city?: string; state?: string; country?: string; zipCode?: string };
+    contactPerson?: string;
+    notes?: string;
+  }
+) => {
+  const customer = await Customer.create({
+    name: data.name.trim(),
+    company: data.company.trim(),
+    email: data.email.trim().toLowerCase(),
+    phone: data.phone?.trim(),
+    type: data.type || 'customer',
+    address: data.address,
+    contactPerson: data.contactPerson?.trim(),
+    notes: data.notes?.trim(),
+    isActive: true,
+  });
+
+  await logAudit({
+    actorId: employeeId,
+    actorName: employeeName,
+    actorRole: 'EMPLOYEE',
+    action: 'CUSTOMER_CREATED',
+    targetType: 'Customer',
+    targetId: String(customer._id),
+    details: { name: customer.name, company: customer.company },
+  });
+
+  return customer;
+};
+
+export const updateEmployeeCustomer = async (
+  employeeId: string,
+  employeeName: string,
+  customerId: string,
+  data: {
+    name?: string;
+    company?: string;
+    email?: string;
+    phone?: string;
+    type?: 'customer' | 'dealer' | 'distributor' | 'institution' | 'school' | 'college';
+    address?: { street?: string; city?: string; state?: string; country?: string; zipCode?: string };
+    contactPerson?: string;
+    notes?: string;
+  }
+) => {
+  const customer = await Customer.findByIdAndUpdate(
+    customerId,
+    {
+      $set: {
+        ...(data.name !== undefined && { name: data.name.trim() }),
+        ...(data.company !== undefined && { company: data.company.trim() }),
+        ...(data.email !== undefined && { email: data.email.trim().toLowerCase() }),
+        ...(data.phone !== undefined && { phone: data.phone.trim() }),
+        ...(data.type !== undefined && { type: data.type }),
+        ...(data.address !== undefined && { address: data.address }),
+        ...(data.contactPerson !== undefined && { contactPerson: data.contactPerson.trim() }),
+        ...(data.notes !== undefined && { notes: data.notes.trim() }),
+      },
+    },
+    { new: true }
+  );
+  if (!customer) throw new AppError('Customer not found', 404);
+
+  await logAudit({
+    actorId: employeeId,
+    actorName: employeeName,
+    actorRole: 'EMPLOYEE',
+    action: 'CUSTOMER_UPDATED',
+    targetType: 'Customer',
+    targetId: customerId,
+    details: { name: customer.name },
+  });
+
+  return customer;
+};
+
+export const deleteEmployeeCustomer = async (
+  employeeId: string,
+  employeeName: string,
+  customerId: string
+) => {
+  const customer = await Customer.findByIdAndDelete(customerId);
+  if (!customer) throw new AppError('Customer not found', 404);
+
+  await logAudit({
+    actorId: employeeId,
+    actorName: employeeName,
+    actorRole: 'EMPLOYEE',
+    action: 'CUSTOMER_DELETED',
+    targetType: 'Customer',
+    targetId: customerId,
+    details: { name: customer.name, company: customer.company },
+  });
+
+  return { deleted: true };
 };
 
 export const getEmployeePermittedInquiries = async (page = 1, limit = 25, search?: string) => {
@@ -1222,6 +1385,110 @@ export const getEmployeePermittedRFQs = async (page = 1, limit = 25) => {
 
 export const getEmployeePermittedCatalogues = async () => {
   return Catalogue.find({ isActive: true }).sort({ createdAt: -1 }).lean();
+};
+
+export const sendEmployeeLeadEmail = async (
+  employeeId: string,
+  employeeName: string,
+  employeeEmail: string,
+  data: {
+    rowId?: string;
+    to: string;
+    fromEmail?: string;
+    subject: string;
+    body: string;
+    catalogueIds?: string[];
+  }
+) => {
+  if (!data.to || !data.to.includes('@')) {
+    throw new AppError('Valid recipient email address is required', 400);
+  }
+  if (!data.subject?.trim() || !data.body?.trim()) {
+    throw new AppError('Subject and email message are required', 400);
+  }
+
+  const catalogues = data.catalogueIds?.length
+    ? await Catalogue.find({ _id: { $in: data.catalogueIds }, isActive: true }).lean()
+    : [];
+
+  const attachments = catalogues
+    .map((c) => {
+      const safeUrl = sanitizeExternalUrl(c.file?.url);
+      if (!safeUrl) return null;
+      const baseName = (c.file?.filename || c.title || 'catalogue').replace(/[^a-z0-9-_\.]/gi, '_');
+      const filename = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
+      return { filename, path: safeUrl };
+    })
+    .filter((a): a is { filename: string; path: string } => Boolean(a));
+
+  const pdfLinksText = catalogues
+    .map((c) => `• ${c.title}: ${c.file?.url}`)
+    .join('\n');
+
+  const fullText = pdfLinksText ? `${data.body.trim()}\n\nAttached Catalogues / Pricing Lists:\n${pdfLinksText}` : data.body.trim();
+  const safeHtmlBody = data.body
+    .trim()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br/>');
+
+  const pdfLinksHtml = catalogues.length
+    ? `<hr style="margin:16px 0;border:none;border-top:1px solid #e2e8f0;"/><p style="font-size:13px;font-weight:bold;">Product Catalogues &amp; Pricing Lists:</p><ul>${catalogues
+        .map((c) => `<li><a href="${c.file?.url}">${c.title} (PDF)</a></li>`)
+        .join('')}</ul>`
+    : '';
+
+  const smtpReady = isEmailConfigured();
+  if (smtpReady) {
+    await sendEmail({
+      to: data.to.trim(),
+      replyTo: data.fromEmail?.trim() || employeeEmail,
+      subject: data.subject.trim(),
+      text: fullText,
+      html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1e293b;line-height:1.6;">${safeHtmlBody}${pdfLinksHtml}</div>`,
+      attachments,
+    });
+  }
+
+  if (data.rowId) {
+    const row = await TaskRow.findOne({ _id: data.rowId, assignedTo: employeeId });
+    if (row) {
+      const noteText = `Email ${smtpReady ? 'sent' : 'composed'} to ${data.to.trim()} — Subject: ${data.subject.trim()}${
+        catalogues.length ? ` (PDFs: ${catalogues.map((c) => c.title).join(', ')})` : ''
+      }`;
+      row.latestRemark = noteText;
+      row.remarks.push({
+        text: noteText,
+        byId: employeeId,
+        byName: employeeName,
+        byRole: 'EMPLOYEE',
+        at: new Date(),
+      });
+      if (row.status === 'New Lead') {
+        row.status = 'Contacted';
+      }
+      await row.save();
+    }
+  }
+
+  await logAudit({
+    actorId: employeeId,
+    actorName: employeeName,
+    actorRole: 'EMPLOYEE',
+    action: 'LEAD_EMAIL_SENT',
+    targetType: 'TaskRow',
+    targetId: data.rowId || data.to,
+    details: { to: data.to, subject: data.subject, attachmentCount: attachments.length, smtpReady },
+  });
+
+  return {
+    sentViaSmtp: smtpReady,
+    attachmentCount: attachments.length,
+    mailtoUrl: `mailto:${encodeURIComponent(data.to.trim())}?subject=${encodeURIComponent(
+      data.subject.trim()
+    )}&body=${encodeURIComponent(fullText)}`,
+  };
 };
 
 export const getCoEmployees = async (currentEmployeeId: string) => {

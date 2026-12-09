@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, RefreshCw, Send, ArrowRightLeft, MessageCircle, CalendarClock,
-  CheckCircle2, Eye, Edit2, History, X, Trash2, Loader2,
+  CheckCircle2, Eye, Edit2, History, X, Trash2, Loader2, Undo2, Mail,
 } from 'lucide-react';
 import { empGet, empPost, empPut } from '@/lib/employee-api';
 import { EmployeePermissionGuard, useEmployee } from '@/components/employee/employee-context';
@@ -17,6 +17,7 @@ import {
   buildSafeWhatsAppUrl,
   getSavedWhatsAppPrefs,
 } from '@/components/employee/employee-whatsapp-modal';
+import { EmployeeEmailModal } from '@/components/employee/employee-email-modal';
 import { TransferTaskLeadsModal } from '@/components/employee/transfer-task-leads-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,6 +62,7 @@ function TasksCRMContent() {
   const [historyRow, setHistoryRow] = useState<TaskRowRecord | null>(null);
   const [waLeads, setWaLeads] = useState<TaskRowRecord[] | null>(null);
   const [waConfigOpen, setWaConfigOpen] = useState(false);
+  const [emailLead, setEmailLead] = useState<TaskRowRecord | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
 
   const { data: batches = [], isLoading: batchesLoading } = useQuery({
@@ -112,8 +114,9 @@ function TasksCRMContent() {
   const hasRealNames = rows.some((r) => r.name && !/^Lead #\d+$/.test(r.name.trim()));
   const hasLocation = rows.some((r) => Boolean(r.city || r.state || r.pincode));
   const showLeadCol = hasRealNames || hasLocation;
+  const hasEmail = rows.some((r) => Boolean(r.email && r.email.trim()));
   const hasConcern = rows.some((r) => Boolean(r.concern && r.concern.trim()));
-  const totalCols = 8 + (showLeadCol ? 1 : 0) + (hasConcern ? 1 : 0);
+  const totalCols = 8 + (showLeadCol ? 1 : 0) + (hasEmail ? 1 : 0) + (hasConcern ? 1 : 0);
 
   const updateRowMutation = useMutation({
     mutationFn: ({
@@ -141,6 +144,16 @@ function TasksCRMContent() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['employee-batch-rows', selectedBatchId] });
       qc.invalidateQueries({ queryKey: ['employee-task-batches'] });
+    },
+  });
+
+  const unconvertMutation = useMutation({
+    mutationFn: (rowId: string) => empPost(`/employee/tasks/rows/${rowId}/unconvert`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['employee-batch-rows', selectedBatchId] });
+      qc.invalidateQueries({ queryKey: ['employee-task-batches'] });
+      qc.invalidateQueries({ queryKey: ['employee-customers'] });
+      qc.invalidateQueries({ queryKey: ['employee-inquiries'] });
     },
   });
 
@@ -479,6 +492,7 @@ function TasksCRMContent() {
                   </th>
                 )}
                 <th className="px-3 py-3 min-w-[140px]">Contact / WA</th>
+                {hasEmail && <th className="px-3 py-3 min-w-[170px]">Email</th>}
                 {hasConcern && <th className="px-3 py-3 min-w-[140px]">Concern / Inquiry</th>}
                 <th className="px-3 py-3 min-w-[155px]">Status</th>
                 <th className="px-3 py-3 min-w-[200px]">Add Remark (Appends)</th>
@@ -536,7 +550,6 @@ function TasksCRMContent() {
                       {(row.phone || row.whatsapp) && (
                         <p className="font-semibold text-slate-800">{row.phone || row.whatsapp}</p>
                       )}
-                      {row.email && <p className="text-[11px] text-slate-400 truncate max-w-[160px]">{row.email}</p>}
                       {(row.whatsapp || row.phone) && (
                         <button
                           type="button"
@@ -547,6 +560,21 @@ function TasksCRMContent() {
                         </button>
                       )}
                     </td>
+                    {hasEmail && (
+                      <td className="px-3 py-2.5">
+                        {row.email ? (
+                          <button
+                            type="button"
+                            onClick={() => setEmailLead(row)}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:text-sky-900 hover:underline text-left break-all"
+                            title="Click to compose email with To/From & PDF attachments"
+                          >
+                            <Mail className="h-3.5 w-3.5 shrink-0" />
+                            <span>{row.email}</span>
+                          </button>
+                        ) : null}
+                      </td>
+                    )}
                     {hasConcern && (
                       <td className="px-3 py-2.5 text-slate-700 max-w-[180px]">
                         <p className="line-clamp-2">{row.concern || ''}</p>
@@ -633,9 +661,25 @@ function TasksCRMContent() {
                     </td>
                     <td className="px-3 py-2.5">
                       {row.convertedTo?.module ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 text-[10px]">
-                          ✓ {row.convertedTo.module}
-                        </Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge className="bg-emerald-100 text-emerald-800 text-[10px]">
+                            ✓ {row.convertedTo.module}
+                          </Badge>
+                          {!isLocked && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Revert conversion for "${row.name}" back to active lead?`)) {
+                                  unconvertMutation.mutate(row._id);
+                                }
+                              }}
+                              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded"
+                              title="Revert conversion back to active lead"
+                            >
+                              <Undo2 className="h-2.5 w-2.5" /> Revert
+                            </button>
+                          )}
+                        </div>
                       ) : (
                         <select
                           disabled={isLocked}
@@ -818,6 +862,16 @@ function TasksCRMContent() {
         batchFixedMessage={activeBatch?.whatsappMessage}
         onMarkContacted={async (rowIds) => {
           await empPost('/employee/tasks/bulk-contacted', { rowIds });
+          qc.invalidateQueries({ queryKey: ['employee-batch-rows', selectedBatchId] });
+        }}
+      />
+
+      {/* Email Composer Modal */}
+      <EmployeeEmailModal
+        open={!!emailLead}
+        onClose={() => setEmailLead(null)}
+        lead={emailLead}
+        onSent={() => {
           qc.invalidateQueries({ queryKey: ['employee-batch-rows', selectedBatchId] });
         }}
       />

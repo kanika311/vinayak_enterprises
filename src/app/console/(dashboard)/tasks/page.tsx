@@ -45,6 +45,11 @@ export default function AdminTasksPage() {
     queryFn: () => apiGet<{ employees: EmployeeUser[] }>('/admin/employees', { limit: 100 }),
   });
 
+  const { data: cataloguesData = [] } = useQuery({
+    queryKey: ['admin-catalogues-list'],
+    queryFn: () => apiGet<{ _id: string; title: string; file?: { url: string } }[]>('/catalogues'),
+  });
+
   const { data: batchesData, isLoading } = useQuery({
     queryKey: ['admin-task-batches', page, employeeFilter, statusFilter],
     queryFn: () =>
@@ -429,6 +434,23 @@ export default function AdminTasksPage() {
                   value={whatsappMessage}
                   onChange={(e) => setWhatsappMessage(e.target.value)}
                 />
+                {cataloguesData.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {cataloguesData.map((c) => (
+                      <button
+                        key={c._id}
+                        type="button"
+                        onClick={() => {
+                          if (!c.file?.url) return;
+                          setWhatsappMessage((prev) => `${prev.trim()}\n📄 ${c.title}: ${c.file!.url}`.trim());
+                        }}
+                        className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100"
+                      >
+                        + Attach {c.title} PDF
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   If set, clicking WhatsApp on any lead in this batch sends this exact message in 1 click. Supports {'{name}'}.
                 </p>
